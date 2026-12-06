@@ -4,14 +4,8 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 )
-
-// ModInfo stores information about a mod extracted from configuration
-type ModInfo struct {
-	Name        string
-	Node        Node
-	IsInstalled bool // True if present in the user's active config
-}
 
 type ModSettingsService struct{}
 
@@ -61,48 +55,36 @@ func (s *ModSettingsService) CheckMissingMods(activeCfg *ConfigFile, selectedMod
 	return missing
 }
 
-// MergeModSettings copies selected mod configurations from sourceCfg into activeCfg
+// MergeModSettings copies the selected mods' settings from sourceCfg into activeCfg,
+// replacing each mod's whole block. Everything outside mods_settings is untouched.
 func (s *ModSettingsService) MergeModSettings(activeCfg, sourceCfg *ConfigFile, selectedMods []string) error {
 	if activeCfg == nil || sourceCfg == nil {
 		return fmt.Errorf("active and source configs cannot be nil")
 	}
 
 	sourceMods := s.GetMods(sourceCfg)
-	selectedSet := make(map[string]bool)
-	for _, m := range selectedMods {
-		selectedSet[m] = true
-	}
 
 	var modsSection *ObjectNode
-	var modsSectionIdx = -1
-
-	for idx, entry := range activeCfg.Entries {
+	for _, entry := range activeCfg.Entries {
 		if entry.Key == "mods_settings" {
 			if obj, ok := entry.Value.(*ObjectNode); ok {
 				modsSection = obj
-				modsSectionIdx = idx
 				break
 			}
 		}
 	}
-
-	// If active file didn't have mods_settings yet, create it
 	if modsSection == nil {
 		modsSection = &ObjectNode{}
-		activeCfg.Entries = append(activeCfg.Entries, ObjectEntry{
-			Key:       "mods_settings",
-			KeyQuoted: false,
-			Value:     modsSection,
-		})
-		modsSectionIdx = len(activeCfg.Entries) - 1
+		activeCfg.Entries = append(activeCfg.Entries, ObjectEntry{Key: "mods_settings", Value: modsSection})
 	}
 
-	// Update or append selected mods
-	for modName := range selectedSet {
-		srcNode, hasSrc := sourceMods[modName]
-		if !hasSrc {
+	done := make(map[string]bool, len(selectedMods))
+	for _, modName := range selectedMods {
+		srcNode, ok := sourceMods[modName]
+		if !ok || done[modName] {
 			continue
 		}
+		done[modName] = true
 
 		replaced := false
 		for i, entry := range modsSection.Entries {
@@ -112,7 +94,6 @@ func (s *ModSettingsService) MergeModSettings(activeCfg, sourceCfg *ConfigFile, 
 				break
 			}
 		}
-
 		if !replaced {
 			modsSection.Entries = append(modsSection.Entries, ObjectEntry{
 				Key:       modName,
@@ -121,9 +102,27 @@ func (s *ModSettingsService) MergeModSettings(activeCfg, sourceCfg *ConfigFile, 
 			})
 		}
 	}
-
-	activeCfg.Entries[modsSectionIdx].Value = modsSection
 	return nil
+}
+
+// ImportMods backs up the settings file at activePath, merges the selected mods
+// from source into it and saves it. It returns the backup's path.
+func ImportMods(activePath string, source *ConfigFile, selected []string) (string, error) {
+	active, err := LoadConfigFile(activePath)
+	if err != nil {
+		return "", fmt.Errorf("could not read your settings: %w", err)
+	}
+	backup, err := CreateAutoBackup(activePath)
+	if err != nil {
+		return "", err
+	}
+	if err := NewModSettingsService().MergeModSettings(active, source, selected); err != nil {
+		return backup, err
+	}
+	if err := SaveConfigFile(activePath, active); err != nil {
+		return backup, fmt.Errorf("could not save your settings: %w", err)
+	}
+	return backup, nil
 }
 
 func LoadConfigFile(path string) (*ConfigFile, error) {
@@ -131,10 +130,9 @@ func LoadConfigFile(path string) (*ConfigFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ParseConfigFile(string(data))
+	return ParseConfigFile(strings.TrimPrefix(string(data), "\ufeff"))
 }
 
 func SaveConfigFile(path string, cfg *ConfigFile) error {
-	serialized := cfg.Serialize()
-	return os.WriteFile(path, []byte(serialized), 0644)
+	return writeFileAtomic(path, []byte(cfg.Serialize()))
 }

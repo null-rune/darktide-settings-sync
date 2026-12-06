@@ -1,93 +1,78 @@
-# Warhammer 40k: Darktide - Mod Settings Sync
+# Warhammer 40,000: Darktide - Mod Settings Sync
 
-A lightweight, standalone desktop tool for Warhammer 40,000: Darktide players to easily share, inspect, and selectively merge mod settings with friends without overwriting keybindings, graphics, or audio settings.
+A small Windows app for copying a friend's Darktide **mod settings** into your own game, mod by mod, without touching your graphics, audio, keybindings or any mod you didn't pick.
 
-No installation, runtime, or dependencies required — just a single executable.
-
----
-
-## 🚀 Quick Start (For Players)
-
-### 1. Download
-Go to the **[Releases](https://github.com/null-rune/darktide-settings-sync/releases/latest)** tab on GitHub and download `darktide-settings-sync.exe`.
-
-### 2. Run the App
-Double-click `darktide-settings-sync.exe`. 
-- **Auto-Detection**: The app automatically detects your active Darktide installation (Steam, Microsoft Store / Xbox Game Pass, or Linux Proton).
-- If multiple installations are found, select which profile you want to modify from the dropdown.
-
-### 3. Share & Merge Settings
-1. **Load Friend's File**: Click **"Browse Friend's File..."** and select the `user_settings.config` your friend sent you.
-2. **Pick Your Mods**: A checklist will display all mods found in their file. You can search, filter, and pick only the specific mods you want to copy (e.g. crosshair colors, scoreboard configs, hud tweaks).
-   - Mods you already have installed will display `[✓ Installed]`.
-   - Mods you don't have installed will display `[⚠️ NOT IN YOUR ACTIVE CONFIG]`. If you attempt to import settings for a mod you don't have, the app will warn you before proceeding.
-3. **Merge**: Click **"Merge Selected Mod Settings"**.
-   - An automatic backup (`user_settings.config.<timestamp>.bak`) is saved in your settings folder before any changes are made.
-   - Only the selected mod configurations are updated. Your personal resolution, graphics quality, audio volume, keybindings, and other mods remain completely untouched!
+It is a single `.exe` (about 7 MB). Nothing to install, and no runtime needed.
 
 ---
 
-## 🛡️ Safety & Backups
+## Using it
 
-- **Automatic Backups**: Every time you merge, the tool automatically creates a timestamped copy (`user_settings.config.YYYYMMDD_HHMMSS.bak`) and a standard `user_settings.config.bak` in your Darktide settings folder.
-- **Manual Backup**: Click the **"Manual Backup..."** button at any time to export a copy of your active settings to any folder or drive you choose.
-- **Stingray SJSON Engine-Safe**: Darktide's config format (Stingray SJSON) is safely parsed into an Abstract Syntax Tree. Only the specified mod sub-blocks are updated, eliminating the risk of config corruption.
+1. Download `darktide-settings-sync.exe` from the **[latest release](https://github.com/null-rune/darktide-settings-sync/releases/latest)** and run it. It finds your Darktide settings automatically (Steam or Microsoft Store / Xbox).
+2. Get your friend's settings. Any of these works:
+   - **Drag** their `user_settings.config` onto the window, or onto the `.exe` itself.
+   - **Ctrl+O** to open it.
+   - If they pasted the text in chat, copy it and press **Ctrl+Shift+V**.
+3. The list shows each of their mods compared with yours:
+   - **Different**: you both have it and the settings differ. These are ticked for you.
+   - **You don't have it**: you have no settings for this mod. Tick it if you want their setup for when you install it.
+   - **Same as yours**: nothing to import. Hidden unless you pick "All mods".
 
----
+   Click any mod to see exactly which settings would change (yours → theirs).
+4. Click **Import**. Your current file is backed up first. You can undo straight from the confirmation, or later with **Backups > Undo last import**.
 
-## 📂 Supported Installation Locations
+Close Darktide before importing. The game saves its settings when it exits, which would overwrite the import, so the app warns you if the game is running.
 
-| Platform | Default Path |
+### Sharing your own settings
+
+**File > Share my mod settings** saves a file containing only your mod settings (no graphics, hardware or account details) for you to send to a friend. **File > Copy my mod settings to clipboard** does the same through the clipboard.
+
+### Backups
+
+- A timestamped backup (`user_settings.config.YYYYMMDD_HHMMSS.bak`) is made next to your settings before every import or restore.
+- **Backups > Restore a backup** lists them and puts one back. The file being replaced is backed up first too, so a restore can itself be undone.
+- **Backups > Back up my settings now** (Ctrl+B) and **Save a copy of my settings** are there whenever you want them.
+
+### Where the settings live
+
+| Version | Path |
 | :--- | :--- |
-| **Windows (Steam)** | `%APPDATA%\FatShark\Darktide\user_settings.config` |
-| **Windows (MS Store / Xbox App)** | `%APPDATA%\FatShark\MicrosoftStore\Darktide\user_settings.config` |
-| **Linux (Steam / Proton)** | `~/.steam/steam/steamapps/compatdata/1361210/pfx/drive_c/users/steamuser/AppData/Roaming/Fatshark/Darktide/user_settings.config` |
+| Steam | `%APPDATA%\Fatshark\Darktide\user_settings.config` |
+| Microsoft Store / Xbox | `%APPDATA%\Fatshark\MicrosoftStore\Darktide\user_settings.config` |
 
-*(You can also click "Browse Active..." to select any custom config location).*
+Use **Browse** next to "My settings" for any other location.
 
 ---
 
-## 🛠️ For Developers & Building From Source
+## Building from source
 
-If you want to modify the code or build the binary yourself:
+Needs [Go 1.24+](https://go.dev/) on Windows. No C compiler is needed; the UI uses native Win32 controls through [tailscale/walk](https://github.com/tailscale/walk).
 
-### Prerequisites
-- [Go 1.22+](https://go.dev/)
-- A C compiler for Cgo (e.g., MinGW-w64 / GCC on Windows, `gcc` on Linux)
-
-### Build Standalone Binary
-
-#### Windows
-Run the included build script:
 ```cmd
 build.bat
 ```
-Or with `go build`:
-```bash
-go build -ldflags "-s -w -H windowsgui" -o darktide-settings-sync.exe .
+
+or
+
+```cmd
+go build -trimpath -ldflags "-s -w -H windowsgui" -o darktide-settings-sync.exe .
 ```
 
-#### Linux
-```bash
-go build -ldflags "-s -w" -o darktide-settings-sync .
+Run the tests with `go test ./...`. They include a byte-for-byte save round trip of a real 14,000-line settings file.
+
+### Icon, manifest and version info
+
+These are compiled into `rsrc_windows_amd64.syso`, which is checked in, so a plain `go build` picks them up. To change them, edit `winres/` and rebuild the `.syso` with `windres` (from MSYS2 / MinGW-w64):
+
+```cmd
+go run ./winres/genicon
+cd winres && windres -i app.rc -o ../rsrc_windows_amd64.syso -O coff --target=pe-x86-64
 ```
 
-### Cross-Compilation
-Use [fyne-cross](https://github.com/fyne-io/fyne-cross):
-```bash
-go install github.com/fyne-io/fyne-cross@latest
-fyne-cross windows -arch=amd64
-fyne-cross linux -arch=amd64
-```
-
-### Run Tests
-```bash
-go test -v ./...
-```
-*(Runs unit tests against synthetic samples and real 14,000+ line Darktide configuration files).*
+The manifest enables modern (v6) common controls and per-monitor DPI awareness. Without it the window renders in the old Windows 95 style.
 
 ---
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).

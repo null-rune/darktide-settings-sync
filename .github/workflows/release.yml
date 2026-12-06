@@ -12,8 +12,6 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -21,13 +19,17 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version-file: go.mod
 
-      - name: Build Windows Executable
+      - name: Test
+        run: go test ./...
+
+      - name: Build Windows executable
+        shell: bash
         run: |
-          go build -ldflags "-s -w -H windowsgui" -o darktide-settings-sync.exe .
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=${GITHUB_REF_NAME}" -o darktide-settings-sync.exe .
 
-      - name: Upload Windows Artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: darktide-settings-sync-windows

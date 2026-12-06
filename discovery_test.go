@@ -29,9 +29,10 @@ func TestBackupFunctionality(t *testing.T) {
 		t.Fatalf("Expected backup file %s to exist", bakPath)
 	}
 
-	staticBak := filepath.Join(tempDir, "user_settings.config.bak")
-	if !fileExists(staticBak) {
-		t.Fatalf("Expected static backup %s to exist", staticBak)
+	// A second backup in the same second must get its own file.
+	bak2, err := CreateAutoBackup(testFile)
+	if err != nil || bak2 == bakPath || !fileExists(bak2) {
+		t.Fatalf("second backup: path %q err %v", bak2, err)
 	}
 
 	// Test manual export backup

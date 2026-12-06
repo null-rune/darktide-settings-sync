@@ -230,12 +230,18 @@ type StringNode struct {
 }
 
 func (n *StringNode) Serialize(indent int) string {
-	escaped := strings.ReplaceAll(n.Value, "\\", "\\\\")
-	escaped = strings.ReplaceAll(escaped, "\"", "\\\"")
-	escaped = strings.ReplaceAll(escaped, "\n", "\\n")
-	escaped = strings.ReplaceAll(escaped, "\t", "\\t")
-	escaped = strings.ReplaceAll(escaped, "\r", "\\r")
-	return fmt.Sprintf("%q", n.Value)
+	return quoteString(n.Value)
+}
+
+var stringEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\t", `\t`, "\r", `\r`)
+
+// quoteString quotes s the way the game writes strings: only quotes,
+// backslashes and control whitespace are escaped. Everything else, including
+// the private-use icon glyphs Darktide stores in some settings, stays raw
+// UTF-8. (Go's %q would write those as \u escapes, which neither this parser
+// nor the game reads back as the same text.)
+func quoteString(s string) string {
+	return `"` + stringEscaper.Replace(s) + `"`
 }
 
 func (n *StringNode) Clone() Node {
@@ -354,7 +360,7 @@ func (n *ObjectNode) Clone() Node {
 
 func formatKey(key string, forceQuote bool) string {
 	if forceQuote || needsQuoting(key) {
-		return fmt.Sprintf("%q", key)
+		return quoteString(key)
 	}
 	return key
 }

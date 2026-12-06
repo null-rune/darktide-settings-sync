@@ -84,3 +84,18 @@ func TestParseFullRealConfigFile(t *testing.T) {
 
 	t.Logf("Found %d mods inside mods_settings!", modsCount)
 }
+
+func TestStringsRoundTripUnchanged(t *testing.T) {
+	// Private-use glyphs (U+E04F, U+E01D) as Darktide stores them, plus escaped
+	// quotes, an escaped backslash and an escaped newline.
+	in := "icon = \"" + string(rune(0xE04F)) + "\"\n" +
+		"\"key_" + string(rune(0xE01D)) + " {#color(1,2,3)}\" = true\n" +
+		`q = "a \"b\" c\\d\n"` + "\n"
+	cfg, err := ParseConfigFile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := cfg.Serialize(); out != in {
+		t.Fatalf("round trip changed the file:\n got %q\nwant %q", out, in)
+	}
+}
