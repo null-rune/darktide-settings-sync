@@ -1,8 +1,5 @@
 @echo off
-echo Building Darktide Settings Sync for Windows...
-go build -ldflags "-s -w -H windowsgui" -o darktide-settings-sync.exe .
-if %ERRORLEVEL% EQU 0 (
-    echo [SUCCESS] Successfully built darktide-settings-sync.exe!
-) else (
-    echo [ERROR] Build failed with exit code %ERRORLEVEL%.
-)
+rem Builds darktide-settings-sync.exe. Needs Go 1.24+; no C compiler required.
+go test ./... || exit /b 1
+go build -trimpath -ldflags "-s -w -H windowsgui" -o darktide-settings-sync.exe . || exit /b 1
+echo Built darktide-settings-sync.exe
