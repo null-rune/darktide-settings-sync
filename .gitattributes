@@ -1,0 +1,4 @@
+# Keep Darktide settings files byte-for-byte as the game writes them (LF).
+# Without this, Windows checkouts with autocrlf turn them into CRLF and the
+# save round-trip test fails.
+*.config -text
